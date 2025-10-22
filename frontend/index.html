@@ -1,0 +1,113 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Upload Test</title>
+  <style>
+    body{ font-family: Arial; max-width:800px; margin:20px auto; }
+    .card{ border:1px solid #eee; padding:16px; border-radius:8px; margin-bottom:16px; }
+    label{ display:block; margin-bottom:8px; }
+    input[type=file]{ display:block; margin-bottom:8px; }
+    img.preview{ max-width:150px; display:block; margin-top:8px; }
+    .token{ width:100%; margin-bottom:12px; padding:8px; }
+  </style>
+</head>
+<body>
+  <h1>Upload Avatar / Images (Test UI)</h1>
+
+  <div class="card">
+    <h3>Authentication</h3>
+    <label>Username <input id="username" value="testuser" /></label>
+    <label>Password <input id="password" value="password" /></label>
+    <button id="btnRegister">Register</button>
+    <button id="btnLogin">Login</button>
+    <p>Token (paste into box below):</p>
+    <textarea id="token" class="token" rows="3"></textarea>
+  </div>
+
+  <div class="card">
+    <h3>Upload single avatar</h3>
+    <input type="file" id="avatar" accept="image/*" />
+    <button id="btnUploadAvatar">Upload Avatar</button>
+    <div id="avatarResult"></div>
+  </div>
+
+  <div class="card">
+    <h3>Upload multiple images</h3>
+    <input type="file" id="images" multiple accept="image/*" />
+    <button id="btnUploadMulti">Upload Multiple</button>
+    <div id="multiResult"></div>
+  </div>
+
+<script>
+const apiBase = 'http://localhost:3000';
+document.getElementById('btnRegister').onclick = async ()=>{
+  const username = document.getElementById('username').value;
+  const password = document.getElementById('password').value;
+  const res = await fetch(apiBase + '/api/auth/register', {
+    method: 'POST',
+    headers: { 'Content-Type':'application/json' },
+    body: JSON.stringify({ username, password, email: username + '@example.com' })
+  });
+  const data = await res.json();
+  alert(data.message || JSON.stringify(data));
+};
+document.getElementById('btnLogin').onclick = async ()=>{
+  const username = document.getElementById('username').value;
+  const password = document.getElementById('password').value;
+  const res = await fetch(apiBase + '/api/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type':'application/json' },
+    body: JSON.stringify({ username, password })
+  });
+  const data = await res.json();
+  if(data.token){
+    document.getElementById('token').value = data.token;
+    alert('Login OK, token placed into box');
+  } else {
+    alert(JSON.stringify(data));
+  }
+};
+
+document.getElementById('btnUploadAvatar').onclick = async ()=>{
+  const t = document.getElementById('token').value.trim();
+  if(!t){ alert('Paste your token'); return; }
+  const file = document.getElementById('avatar').files[0];
+  if(!file){ alert('Choose a file'); return; }
+  const fd = new FormData();
+  fd.append('avatar', file);
+  const res = await fetch(apiBase + '/api/users/upload-avatar', {
+    method: 'POST',
+    headers: { 'Authorization': 'Bearer ' + t },
+    body: fd
+  });
+  const data = await res.json();
+  document.getElementById('avatarResult').innerHTML = JSON.stringify(data);
+  if(data.avatarUrl){
+    document.getElementById('avatarResult').innerHTML += '<br/><img class="preview" src="'+data.avatarUrl+'" />';
+  }
+};
+
+document.getElementById('btnUploadMulti').onclick = async ()=>{
+  const t = document.getElementById('token').value.trim();
+  if(!t){ alert('Paste your token'); return; }
+  const files = document.getElementById('images').files;
+  if(!files.length){ alert('Choose files'); return; }
+  const fd = new FormData();
+  for(let i=0;i<files.length;i++) fd.append('images', files[i]);
+  const res = await fetch(apiBase + '/api/users/upload-multi', {
+    method: 'POST',
+    headers: { 'Authorization': 'Bearer ' + t },
+    body: fd
+  });
+  const data = await res.json();
+  document.getElementById('multiResult').innerHTML = JSON.stringify(data);
+  if(data.files){
+    data.files.forEach(u => {
+      document.getElementById('multiResult').innerHTML += '<br/><a href="'+u+'" target="_blank">'+u+'</a>';
+    });
+  }
+};
+</script>
+</body>
+</html>
